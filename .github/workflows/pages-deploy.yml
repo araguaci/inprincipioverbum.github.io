@@ -28,6 +28,8 @@ concurrency:
 
 jobs:
   build:
+    # Só o repositório oficial tem o Pages ativo; em forks o job seria pulado em vez de falhar
+    if: github.repository == 'inprincipioverbum/inprincipioverbum.github.io'
     runs-on: ubuntu-latest
 
     steps:
