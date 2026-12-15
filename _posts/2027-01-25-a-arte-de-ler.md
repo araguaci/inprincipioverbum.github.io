@@ -93,6 +93,8 @@ Fica a objeção de sempre: não tenho tempo. Sertillanges, em *A vida intelectu
 
 Ele diz que muitos já consideraram essas duas horas suficientes para uma vida intelectual de verdade, desde que sejam protegidas e bem usadas. Duas horas pode ser demais para muita gente hoje. Mas o princípio vale para trinta minutos: um tempo fixo, defendido como um compromisso, num lugar sem interrupção. Sertillanges insiste no silêncio interior tanto quanto no exterior. Ler com o celular ao lado, piscando, não é ler.
 
+O mesmo vale para qualquer trabalho que exige a cabeça inteira. Em [*Quatro horas bastam*](/posts/quatro-horas-bastam/) contamos o que a pesquisa sobre concentração descobriu, e como ela confirma Sertillanges e Sêneca.
+
 ## Uma rotina possível
 
 Juntando os quatro autores, sai uma rotina simples:
@@ -115,4 +117,4 @@ Pegue o último livro que você leu e de que gostou. Tente escrever, sem abri-lo
 - Arthur Schopenhauer, *A arte de escrever* (tradução de Pedro Süssekind), em especial "Sobre a leitura e os livros" e "Pensar por si mesmo".
 - A.-D. Sertillanges, *A vida intelectual*.
 - Sêneca, *Da tranquilidade da alma*, capítulo IX.
-- Neste blog: a nossa [Biblioteca](/biblioteca/).
+- Neste blog: a nossa [Biblioteca](/biblioteca/) e [*Quatro horas bastam*](/posts/quatro-horas-bastam/), sobre o limite diário do trabalho concentrado.
