@@ -21,3 +21,6 @@ package-lock.json
 
 # Misc
 assets/js/dist
+
+# Fundos gerados por IA para as capas (tools/capas.py); só as capas finais em assets/img entram no git
+tools/fundos/
