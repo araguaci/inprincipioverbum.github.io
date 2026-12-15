@@ -4,10 +4,18 @@ Uso:
     python tools/capas.py                 # gera todas as capas
     python tools/capas.py o-que-e-mentir  # gera só as capas indicadas (pelo slug)
     python tools/capas.py --listar        # mostra os slugs disponíveis
+    python tools/capas.py SLUG --fundo IMAGEM   # usa essa imagem de fundo (um slug só)
+    python tools/capas.py --sem-fundo     # ignora as imagens de fundo e usa o símbolo SVG
 
 Para uma capa nova: acrescente um símbolo em SYMBOLS (SVG em traço, viewBox 520x400)
 e uma linha em COVERS com (slug, símbolo, sobretítulo, título, subtítulo).
 O arquivo sai em assets/img/<slug>.webp.
+
+Imagem de fundo: se existir em tools/fundos/ um arquivo terminado em <slug>.png
+(ou .jpg/.jpeg/.webp), por exemplo tools/fundos/11-quatro-horas-bastam.png, ela
+substitui o símbolo SVG. A imagem é recortada para 1200x630 e recebe um degradê
+escuro à esquerda para o título continuar legível. Os prompts para gerar esses
+fundos estão em tools/capas-prompts.json.
 
 Requer Google Chrome (para renderizar) e cwebp (libwebp) no caminho abaixo ou no PATH.
 """
@@ -15,6 +23,8 @@ import pathlib, shutil, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "img"
+FUNDOS = ROOT / "tools" / "fundos"
+EXTS = (".png", ".jpg", ".jpeg", ".webp")
 CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 CWEBP = shutil.which("cwebp") or r"C:\libwebp\bin\cwebp.exe"
 
@@ -102,6 +112,22 @@ SYMBOLS = {
   <path d="M100 100 C130 112 150 130 165 150 M400 100 C370 112 350 130 335 150" opacity=".5"/>
   <path d="M150 330 C180 300 220 300 250 315 C280 300 320 300 350 330" opacity=".45"/>
 </g>''',
+"ampulheta": f'''
+<g {S}>
+  <path d="M130 60 H290 M130 340 H290"/>
+  <path d="M150 60 V75 C150 140 200 170 210 200 C220 170 270 140 270 75 V60"/>
+  <path d="M150 340 V325 C150 260 200 230 210 200 C220 230 270 260 270 325 V340"/>
+  <path d="M172 110 H248 C240 140 218 158 210 175 C202 158 180 140 172 110 Z" opacity=".55"/>
+  <path d="M210 200 V300" opacity=".7"/>
+  <path d="M168 330 C180 295 240 295 252 330 Z"/>
+  <path d="M118 75 V325 M302 75 V325" opacity=".45"/>
+</g>
+<g fill="{G}" opacity=".7"><circle cx="118" cy="125" r="4"/><circle cx="118" cy="175" r="4"/><circle cx="118" cy="225" r="4"/><circle cx="118" cy="275" r="4"/></g>
+<g {S} opacity=".6">
+  <path d="M360 318 C360 300 390 296 420 304 C440 309 446 320 440 330 H370 C362 330 360 325 360 318 Z"/>
+  <path d="M440 312 C452 304 462 306 466 312"/>
+  <path d="M400 296 C396 280 408 270 402 254 M410 292 C414 278 404 268 412 252" opacity=".5"/>
+</g>''',
 }
 
 COVERS = [
@@ -125,6 +151,8 @@ COVERS = [
    "Os estratagemas de Schopenhauer", "quem quer vencer, e não ter razão"),
   ("nietzsche-genealogia-da-moral", "ave", "Nietzsche · Genealogia da moral",
    "Nietzsche contra a moral", "o ressentimento e a ordem do amor"),
+  ("quatro-horas-bastam", "ampulheta", "Sêneca · Sertillanges · Newport",
+   "Quatro horas bastam", "o trabalho que exige a cabeça inteira"),
 ]
 
 TPL = '''<!DOCTYPE html><html><head><meta charset="utf-8"><style>
@@ -140,41 +168,79 @@ h1{{font-weight:400;font-size:{size}px;line-height:1.05;margin:0 0 26px}}
 .sub{{font-style:italic;font-size:30px;line-height:1.3;color:#d8ccb8}}
 .site{{position:absolute;left:84px;bottom:52px;font-size:17px;letter-spacing:.3em;color:rgba(201,164,92,.75);text-transform:uppercase}}
 svg.sym{{position:absolute;right:70px;top:110px;width:420px;height:400px}}
+.bg{{position:absolute;inset:0;width:1200px;height:630px;object-fit:cover}}
+.veil{{position:absolute;inset:0;background:linear-gradient(90deg,rgba(15,12,10,.94) 0%,rgba(15,12,10,.86) 38%,rgba(15,12,10,.35) 62%,rgba(15,12,10,0) 80%)}}
 </style></head><body>
-<svg class="grain" width="1200" height="630"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 .9 0 0 0 0 .8 0 0 0 .5 0"/></filter><rect width="100%" height="100%" filter="url(#n)"/></svg>
+{fundo}<svg class="grain" width="1200" height="630"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 .9 0 0 0 0 .8 0 0 0 .5 0"/></filter><rect width="100%" height="100%" filter="url(#n)"/></svg>
 <div class="frame"></div>
-<svg class="sym" viewBox="0 0 520 400">{sym}</svg>
+{simbolo}
 <div class="txt"><div class="kick">{kick}</div><h1>{title}</h1><div class="rule"></div><div class="sub">{sub}</div></div>
 <div class="site">In Principio Verbum</div>
 </body></html>'''
 
 
 
-def gerar(slug, sym, kick, title, sub, work):
+def achar_fundo(slug):
+    """Imagem em tools/fundos/ cujo nome termina no slug (com ou sem prefixo numérico)."""
+    if not FUNDOS.is_dir():
+        return None
+    for f in sorted(FUNDOS.iterdir()):
+        if f.suffix.lower() in EXTS and (f.stem == slug or f.stem.endswith("-" + slug)):
+            return f
+    return None
+
+
+def gerar(slug, sym, kick, title, sub, work, fundo=None):
     size = 78 if len(title) < 20 else (66 if len(title) < 28 else 58)
+    if fundo:
+        camada = f'<img class="bg" src="{fundo.resolve().as_uri()}"><div class="veil"></div>\n'
+        simbolo = ""
+    else:
+        camada = ""
+        simbolo = f'<svg class="sym" viewBox="0 0 520 400">{SYMBOLS[sym]}</svg>'
     html = work / f"{slug}.html"
-    html.write_text(TPL.format(sym=SYMBOLS[sym], kick=kick, title=title, sub=sub, size=size), encoding="utf-8")
+    html.write_text(TPL.format(fundo=camada, simbolo=simbolo, kick=kick, title=title,
+                               sub=sub, size=size), encoding="utf-8")
     png = work / f"{slug}.png"
     subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars",
                     "--force-device-scale-factor=1", "--window-size=1200,630",
                     f"--screenshot={png}", html.as_uri()], check=True, capture_output=True)
     webp = OUT / f"{slug}.webp"
     subprocess.run([CWEBP, "-q", "86", str(png), "-o", str(webp)], check=True, capture_output=True)
-    print(webp.relative_to(ROOT), webp.stat().st_size, "bytes")
+    origem = f"fundo {fundo.name}" if fundo else "símbolo SVG"
+    nome = webp.relative_to(ROOT) if webp.is_relative_to(ROOT) else webp
+    print(nome, webp.stat().st_size, "bytes", f"({origem})")
 
 
 def main(args):
+    args = list(args)
     if "--listar" in args:
         for c in COVERS:
-            print(c[0])
+            f = achar_fundo(c[0])
+            print(c[0], f"(fundo: {f.name})" if f else "")
         return
+    sem_fundo = "--sem-fundo" in args
+    if sem_fundo:
+        args.remove("--sem-fundo")
+    fundo_dado = None
+    if "--fundo" in args:
+        i = args.index("--fundo")
+        if i + 1 >= len(args):
+            sys.exit("--fundo precisa do caminho da imagem")
+        fundo_dado = pathlib.Path(args[i + 1])
+        del args[i:i + 2]
+        if not fundo_dado.is_file():
+            sys.exit(f"imagem de fundo não encontrada: {fundo_dado}")
+        if len(args) != 1:
+            sys.exit("--fundo vale para um slug só: python tools/capas.py SLUG --fundo IMAGEM")
     escolhidas = [c for c in COVERS if not args or c[0] in args]
     faltando = set(args) - {c[0] for c in COVERS}
     if faltando:
         sys.exit(f"slug desconhecido: {', '.join(sorted(faltando))}")
     with tempfile.TemporaryDirectory() as tmp:
         for c in escolhidas:
-            gerar(*c, pathlib.Path(tmp))
+            fundo = None if sem_fundo else (fundo_dado or achar_fundo(c[0]))
+            gerar(*c, pathlib.Path(tmp), fundo=fundo)
 
 
 if __name__ == "__main__":
